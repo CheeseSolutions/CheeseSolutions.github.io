@@ -1,0 +1,65 @@
+# Builds and deploys the download site (CheeseHub ADR 0022). Every 6 hours and on manual runs,
+# `cheese site build` reads the hub's fleet.json, each app's newest stable release and its cheese.json channels,
+# and writes one static page.
+name: publish
+
+on:
+  schedule:
+    - cron: "29 */6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "11.0.x"
+      - run: dotnet tool restore
+      - name: Build the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: dotnet cheese site build -o site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
+
+  verify:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: The live page lists every app
+        run: |
+          set -euo pipefail
+          page=$(curl -fsSL https://cheesesolutions.github.io/)
+          for app in $(curl -fsSL https://raw.githubusercontent.com/CheeseSolutions/CheeseHub/main/fleet.json | jq -r '.apps[] | select(.status != "on-hold") | .name'); do
+            grep -q "<h2>$app</h2>" <<< "$page" || { echo "::error::$app is missing from the live page"; exit 1; }
+            echo "$app listed"
+          done
