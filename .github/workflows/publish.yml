@@ -55,11 +55,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: The live page lists every app
+      # Every app that is not on hold and has a stable release must be on the page (the generator skips the others).
+      - name: The live page lists every released app
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           page=$(curl -fsSL https://cheesesolutions.github.io/)
-          for app in $(curl -fsSL https://raw.githubusercontent.com/CheeseSolutions/CheeseHub/main/fleet.json | jq -r '.apps[] | select(.status != "on-hold") | .name'); do
-            grep -q "<h2>$app</h2>" <<< "$page" || { echo "::error::$app is missing from the live page"; exit 1; }
-            echo "$app listed"
-          done
+          curl -fsSL https://raw.githubusercontent.com/CheeseSolutions/CheeseHub/main/fleet.json \
+            | jq -r '.apps[] | select(.status != "on-hold") | .name + " " + (.repo | sub("https://github.com/"; ""))' \
+            | while read -r app repo; do
+                if ! gh api "repos/$repo/releases/latest" >/dev/null 2>&1; then echo "$app: no stable release, not expected"; continue; fi
+                grep -q "<h2>$app</h2>" <<< "$page" || { echo "::error::$app is missing from the live page"; exit 1; }
+                echo "$app listed"
+              done
