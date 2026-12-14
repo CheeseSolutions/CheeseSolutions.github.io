@@ -1,4 +1,5 @@
-# Builds and deploys the download site (CheeseHub ADR 0022). Every 6 hours and on manual runs,
+# Builds and deploys the download site (CheeseHub ADR 0022). On every stable app release
+# (repository_dispatch, ADR 0026), every 6 hours and on manual runs,
 # `cheese site build` reads the hub's fleet.json, each app's newest stable release and its cheese.json channels,
 # and writes one static page.
 name: publish
@@ -6,6 +7,9 @@ name: publish
 on:
   schedule:
     - cron: "29 */6 * * *"
+  # A stable app release starts a run at once (CheeseHub ADR 0026); the cron is the backstop.
+  repository_dispatch:
+    types: [app-release]
   workflow_dispatch:
 
 concurrency:
