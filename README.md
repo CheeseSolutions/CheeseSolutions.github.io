@@ -8,3 +8,6 @@ generator in [CheeseHub](https://github.com/CheeseSolutions/CheeseHub) (`src/Che
 
 The Linux repositories live in their own repos and paths: [packages](https://github.com/CheeseSolutions/packages)
 (`/packages/`) and [flatpak](https://github.com/CheeseSolutions/flatpak) (`/flatpak/`).
+
+A publish run that fails is retried after 10 and 45 minutes. If it still fails, `publish-watch.yml` opens an issue here, and
+the next successful run closes it (CheeseHub ADR 0028).
